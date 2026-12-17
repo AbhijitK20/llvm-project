@@ -891,12 +891,6 @@ bool LoopPredication::isLoopProfitableToPredicate() {
   auto ComputeBranchProbability =
       [&](const BasicBlock *ExitingBlock,
           const BasicBlock *ExitBlock) -> BranchProbability {
-    // Like BranchProbabilityInfo, treat exits to deopt or unreachable as never
-    // taken. Keep the profile of the latch exit, which other exits are compared
-    // against.
-    if (ExitingBlock != LatchBlock &&
-        IsBlockFollowedByDeoptOrUnreachable(ExitBlock))
-      return BranchProbability::getZero();
     auto *Term = ExitingBlock->getTerminator();
     unsigned NumSucc = Term->getNumSuccessors();
     if (MDNode *ProfileData = getValidBranchWeightMDNode(*Term)) {
@@ -937,6 +931,10 @@ bool LoopPredication::isLoopProfitableToPredicate() {
   const auto LatchProbabilityThreshold = LatchExitProbability * ScaleFactor;
 
   for (const auto &ExitEdge : ExitEdges) {
+    // Like BranchProbabilityInfo, treat exits to deopt or unreachable as never
+    // taken.
+    if (IsBlockFollowedByDeoptOrUnreachable(ExitEdge.second))
+      continue;
     BranchProbability ExitingBlockProbability =
         ComputeBranchProbability(ExitEdge.first, ExitEdge.second);
     // Some exiting edge has higher probability than the latch exiting edge.
